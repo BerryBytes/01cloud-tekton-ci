@@ -1,0 +1,34 @@
+{
+	"environment_id": 1,
+	"namespace": "application",
+	"config_path": "/home/sugam/.kube/config",
+	"name": "tekton",
+	"image_repo_username": "<DOCKERHUB_USERNAME>",
+	"image_repo_password": "<DOCKERHUB_TOKEN>",
+	"image_repo_project": "<DOCKERHUB_REPOSITORY>",
+	"git_url": "<GITHUB_URL>",
+	"git_branch": "<GITHUB_BRANCH>",
+	"git_username": "<GITHUB_USERNAME>",
+	"git_access_token": "<GITHUB_TOKEN>",
+	"repository_image": {
+		"name": "sugamdocker35/tekton-ci",
+		"repository": "tekton-abc",
+		"tag": "latest",
+		"commit_message": null
+	},
+	"plugin_url": "./data",
+	"base_image": "golang",
+	"base_tag": "1.16",
+	"base_script": "FROM golang:1.16-alpine\nRUN mkdir /app\nADD . /app\nWORKDIR /app\nRUN go build -o main .\nCMD ['/app/main']",
+	"ci_files": {
+		"ci_files": {
+			"pipeline.yaml": "apiVersion: tekton.dev/v1\nkind: Pipeline\nmetadata:\n  name: ci-pipeline\nspec:\n  workspaces:\n  - name: workspace\n  tasks:\n    - name: git-clone\n      params:\n       - name: url\n         value: \"https://github.com/babulalt/one-time-secret.git\"\n      workspaces:\n      - name: workspace\n        workspace: workspace\n      taskRef:\n        name: git-clone\n    - name: list\n      workspaces:\n      - name: workspace\n        workspace: workspace\n      taskRef:\n        name: list\n      runAfter: \n        - git-clone\n    - name: lint\n      workspaces:\n      - name: workspace\n        workspace: workspace\n      runAfter: \n        - test\n      taskRef:\n        name: lint\n    - name: test\n      workspaces:\n      - name: workspace\n        workspace: workspace\n      runAfter: \n        - git-clone\n      taskRef:\n        name: test",
+			"pipelinerun.yaml": "apiVersion: tekton.dev/v1\nkind: PipelineRun\nmetadata:\n  generateName: ci-pipeline-run\nspec:\n  pipelineRef:\n    name: ci-pipeline\n  workspaces:\n    - name: workspace\n      persistentVolumeClaim:\n        claimName: workspace",
+			"resource.yaml": "apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: workspace\nspec:\n  accessModes:\n  - ReadWriteOnce\n  resources:\n    requests:\n      storage: 500Mi",
+			"task-clone.yaml": "apiVersion: tekton.dev/v1\nkind: Task\nmetadata:\n  name: git-clone\nspec:\n  params:\n  - name: url\n    type: string\n    description: The URL of the Git repository to clone.\n    default: \"https://github.com/babulalt/one-time-secret.git\"\n  - name: revision\n    description: git revision to checkout (branch, tag, sha, ref…)\n    type: string\n    default: master\n  - name: sub_directory\n    description: subdirectory change\n    default: \"/\"\n  workspaces:\n  - name: workspace\n  steps:\n  - name: check-directory\n    image: alpine\n    script: |\n      if [ -d \"$(workspaces.workspace.path)\" ] \u0026\u0026 [ -z \"$(ls -A $(workspaces.workspace.path))\" ]; then\n        echo \"Directory is empty, proceeding with git clone...\"\n      else\n        echo \"Directory is not empty, skipping git clone...\"\n        exit 0\n      fi\n  - name: git-clone\n    image: alpine/git\n    script: |\n      git clone -b \"$(params.revision)\" \"$(params.url)\" $(workspaces.workspace.path)\n  - name: list-contents\n    image: alpine\n    script: |\n      echo \"Contents of the workspace directory:\"\n      ls -al $(workspaces.workspace.path)",
+			"task-lint.yaml": "apiVersion: tekton.dev/v1\nkind: Task\nmetadata:\n  name: lint\nspec:\n  workspaces:\n  - name: workspace\n  steps:\n    - name: lint\n      image: golangci/golangci-lint:v1.50.0\n      script: |\n        cd $(workspaces.workspace.path)\n        ls\n        echo \"Lint task start...\"\n        golangci-lint run --timeout 10m0s ./...\n        echo \"Lint completed\"\n        sleep 1",
+			"task-list.yaml": "apiVersion: tekton.dev/v1\nkind: Task\nmetadata:\n  name: list\nspec:\n  workspaces:\n  - name: workspace\n  steps:\n    - name: list\n      image: alpine\n      script: |\n        echo \"project from path $(workspaces.workspace.path)\"\n        ls $(workspaces.workspace.path)\n        sleep 60",
+			"task-test.yaml": "apiVersion: tekton.dev/v1\nkind: Task\nmetadata:\n  name: test\nspec:\n  workspaces:\n  - name: workspace\n  steps:\n    - name: test\n      image: golangci/golangci-lint:v1.50.0\n      script: |\n        echo \"Test task init...\"\n        cd $(workspaces.workspace.path)\n        ls\n        go test -v -coverprofile=cover.out ./...\n        go tool cover -func=cover.out\n        echo \"Test completed\"\n        sleep 1"
+		}
+	}
+}

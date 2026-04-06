@@ -1,0 +1,42 @@
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: zro-pipeline
+spec:
+  workspaces:
+    - name: workspace
+  tasks:
+    - name: git-clone
+      taskRef:
+        name: git-clone
+      workspaces:
+        - name: workspace
+          workspace: workspace
+      params:
+        - name: repo
+          value: https://github.com/babulalt/simple-go.git
+        - name: revision
+          value: main
+    - name: build-push
+      taskRef:
+        name: build-push-docker-image
+      params:
+        - name: dockerfile
+          value: "FROM golang:1.16-alpine\nRUN mkdir /app\nADD . /app\nWORKDIR /app\nRUN go build -o main .\nCMD ['/app/main']"
+        - name: destination
+          value: sugamdocker35/go-app:test
+        - name: dockerignore
+          value: ".git"
+        - name: docker_user
+          value: ""
+        - name: docker_token
+          value: ""
+        - name: base_image
+          value: golang
+        - name: base_tag
+          value: 1.16-alpine
+      runAfter:
+        - git-clone
+      workspaces:
+        - name: workspace
+          workspace: workspace
