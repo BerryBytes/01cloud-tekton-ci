@@ -60,8 +60,17 @@ repos:
   # ==========================================
   - repo: local
     hooks:
-      - id: trivy
-        name: trivy
-        entry: trivy fs . --scanners secret --severity CRITICAL,HIGH --exit-code 1
+      - id: trivy-secret-scan
+        name: trivy-secret-scan
+        entry: bash
+        args:
+          - -c
+          - |
+              if [ "$GITHUB_ACTIONS" = "true" ]; then
+                echo "Skipping Trivy in CI"
+                exit 0
+              else
+                trivy fs --scanners secret --skip-dirs .git --skip-dirs vendor --exit-code 1 --no-progress .
+              fi
         language: system
         pass_filenames: false
