@@ -1,0 +1,38 @@
+---
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: lint
+spec:
+  workspaces:
+  - name: workspace
+  steps:
+    - name: lint
+      image: golangci/golangci-lint:v1.50.0
+      script: |
+        cd $(workspaces.workspace.path)
+        ls
+        echo "Lint task start..."
+        golangci-lint run ./...
+        echo "Lint completed"
+        sleep 1
+
+---
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: test
+spec:
+  workspaces:
+  - name: workspace
+  steps:
+    - name: test
+      image: golangci/golangci-lint:v1.50.0
+      script: |
+        echo "Test task init..."
+        cd $(workspaces.workspace.path)
+        ls
+        go test -v -coverprofile=cover.out ./...
+        go tool cover -func=cover.out
+        echo "Test completed"
+        sleep 1

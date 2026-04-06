@@ -1,0 +1,30 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: custom
+spec:
+  workspaces:
+    - name: workspace
+  params:
+    - name: step_name
+      description: name of custom step
+      default: "test"
+      type: string
+    - name: step_command
+      description: custom command
+      default: "ls"
+      type: string
+    - name: base_image
+      description: Path to base image
+      default: "ubuntu"
+      type: string
+    - name: base_tag
+      description: Path to base tag
+      default: "18.04"
+      type: string
+  steps:
+    - name: "$(params.step_name)"
+      image: "$(params.base_image):$(params.base_tag)"
+      script: |
+        cd /workspace/workspace/
+        $(params.step_command)

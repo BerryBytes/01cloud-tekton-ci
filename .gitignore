@@ -1,0 +1,35 @@
+# Environment and local secrets
+.env
+.env.*
+!.env.sample
+
+# Runtime/local data
+data/
+tmp/
+
+# Build artifacts
+bin/
+dist/
+build/
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+coverage.out
+cover.out
+
+# Go workspace files
+go.work
+go.work.sum
+
+# Editors/IDEs
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+.codex

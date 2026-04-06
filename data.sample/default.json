@@ -1,0 +1,26 @@
+{
+	"environment_id": 1,
+	"namespace": "app-1",
+	"config_path": "<KUBECONFIG_FILE_PATH>",
+	"name": "tekton-ci",
+	"image_repo_username": "<DOCKERHUB_USERNAME>",
+	"image_repo_password": "<DOCKERHUB_TOKEN>",
+	"image_repo_project": "<DOCKERHUB_REPOSITORY>",
+	"git_url": "<GITHUB_URL>",
+	"git_branch": "<GITHUB_BRANCH>",
+	"git_username": "<GITHUB_USERNAME>",
+	"git_access_token": "<GITHUB_TOKEN>",
+	"repository_image": {
+		"name": "sugamdocker35/tekton-ci",
+		"repository": "tekton-abc",
+		"tag": "latest",
+		"commit_message": null
+	},
+	"plugin_url": "./data",
+	"base_image": "golang",
+	"base_tag": "1.16",
+	"base_script": "FROM golang:1.18-alpine\nRUN mkdir /app\nADD . /app\nWORKDIR /app\nRUN go build -o main .\nCMD ['/app/main']",
+	"ci_files": {
+		"ci_files": {}
+	  }
+}

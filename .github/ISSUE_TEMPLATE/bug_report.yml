@@ -1,0 +1,69 @@
+name: Bug Report
+description: Report a reproducible bug to help us improve 01Cloud CI
+title: "bug: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for filing a bug report. Please fill out the details below.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: Clear and concise description of the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: Include exact steps and sample payloads/manifests if possible.
+      placeholder: |
+        1. Configure ...
+        2. Trigger ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual Behavior
+    validations:
+      required: true
+  - type: input
+    id: go-version
+    attributes:
+      label: Go Version
+      placeholder: go1.22.x
+  - type: input
+    id: k8s-version
+    attributes:
+      label: Kubernetes Version
+      placeholder: v1.29.x
+  - type: input
+    id: tekton-version
+    attributes:
+      label: Tekton Version
+      placeholder: v0.5x.x
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and Screenshots
+      description: Paste relevant logs. Remove sensitive values.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I have searched existing issues.
+          required: true
+        - label: I have removed secrets/tokens from logs and screenshots.
+          required: true
