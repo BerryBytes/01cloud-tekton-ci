@@ -80,6 +80,6 @@ func (c *RabbitmqRoutine) Publish(name string, req interface{}) error {
 		log.Error(err)
 		return err
 	}
-	log.Infof("Published a message in queue " + name)
+	log.Infof("Published a message in queue %s", name)
 	return nil
 }

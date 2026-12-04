@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:experimental
-FROM golangci/golangci-lint:v1.50.0 AS base
+FROM golang:1.27.4 AS base
 
 WORKDIR /app
 COPY go.* ./
@@ -7,14 +7,15 @@ RUN --mount=type=ssh go mod download
 COPY . .
 RUN --mount=type=ssh go mod tidy
 
-FROM base as lint
+FROM base AS lint
+COPY --from=golangci/golangci-lint:v2.15.0 /usr/bin/golangci-lint /usr/bin/golangci-lint
 RUN golangci-lint run --timeout 10m0s ./...
 
-FROM base as test
+FROM base AS test
 RUN go test -v -coverprofile=cover.out ./...
 RUN go tool cover -func=cover.out
 
-FROM base as builder
+FROM base AS builder
 RUN --mount=type=ssh CGO_ENABLED=0 GOOS=linux go build -o main .
 
 FROM alpine:latest

@@ -22,7 +22,7 @@ import (
 	"os"
 	"strings"
 
-	"cloud.google.com/go/pubsub"
+	"cloud.google.com/go/pubsub" //nolint:staticcheck // SA1019: migration to pubsub/v2 tracked separately
 	"gopkg.in/yaml.v2"
 
 	store "github.com/berrybytes/01cloud-store"
@@ -70,7 +70,7 @@ func Create(topicID string) (*pubsub.Topic, error) {
 	if err != nil {
 		return nil, fmt.Errorf("pubsub.NewClient: %v", err)
 	}
-	defer client.Close()
+	defer func() { _ = client.Close() }()
 	tc := client.Topic(topicID)
 	fmt.Println("Topice ::", tc)
 	ok, err := tc.Exists(ctx)

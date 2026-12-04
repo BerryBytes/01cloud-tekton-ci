@@ -94,7 +94,7 @@ type CurrentStatus struct {
 
 func (c *CIPipeline) GetCustomPipeline(pr *v1.PipelineRun, tasks []Task) {
 	c.Status = "Pending"
-	var startAt, completedAt metav1.Time = metav1.Now(), metav1.Now()
+	startAt, completedAt := metav1.Now(), metav1.Now()
 	if pr.Status.StartTime != nil {
 		startAt = *pr.Status.StartTime
 	}
@@ -104,9 +104,9 @@ func (c *CIPipeline) GetCustomPipeline(pr *v1.PipelineRun, tasks []Task) {
 	if pr.Status.CompletionTime != nil {
 		completedAt = *pr.Status.CompletionTime
 	}
-	if len(pr.Status.Status.Conditions) > 0 {
-		c.Message = pr.Status.Status.Conditions[0].Message
-		c.Status = pr.Status.Status.Conditions[0].Reason
+	if len(pr.Status.Conditions) > 0 {
+		c.Message = pr.Status.Conditions[0].Message
+		c.Status = pr.Status.Conditions[0].Reason
 	}
 	c.Name = pr.Spec.PipelineRef.Name
 	c.Namespace = pr.Namespace
@@ -117,9 +117,9 @@ func (c *CIPipeline) GetCustomPipeline(pr *v1.PipelineRun, tasks []Task) {
 }
 
 func (c *CIPipeline) UpdatePipeline(pr *v1.PipelineRun) {
-	if len(pr.Status.Status.Conditions) > 0 {
-		c.Message = pr.Status.Status.Conditions[0].Message
-		c.Status = pr.Status.Status.Conditions[0].Reason
+	if len(pr.Status.Conditions) > 0 {
+		c.Message = pr.Status.Conditions[0].Message
+		c.Status = pr.Status.Conditions[0].Reason
 		c.CreationTime = pr.CreationTimestamp
 		if pr.Status.CompletionTime != nil {
 			c.CompletionTime = *pr.Status.CompletionTime
