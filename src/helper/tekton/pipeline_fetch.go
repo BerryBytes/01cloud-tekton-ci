@@ -70,7 +70,7 @@ func (plController *TektonCrd) GetPipelineTask(runAfter string) ([]v1.PipelineTa
 		return nil, err
 	}
 	if plController.Input.CISteps != nil {
-		ciSteps, err := helper.GetCiSteps(plController.Pipeline.Input.CISteps)
+		ciSteps, err := helper.GetCiSteps(plController.Input.CISteps)
 		if err == nil {
 			for _, data := range ciSteps {
 				_, err := plController.CreateCustomTask(data.Name)

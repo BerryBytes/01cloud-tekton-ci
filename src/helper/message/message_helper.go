@@ -19,7 +19,7 @@ import (
 	"os"
 	"time"
 
-	"cloud.google.com/go/pubsub"
+	"cloud.google.com/go/pubsub" //nolint:staticcheck // SA1019: migration to pubsub/v2 tracked separately
 	log "github.com/sirupsen/logrus"
 )
 
