@@ -35,7 +35,7 @@ func (plController *PipelineController) CreateResource(ctx context.Context) erro
 				AccessModes: []v1.PersistentVolumeAccessMode{
 					v1.ReadWriteOnce,
 				},
-				Resources: v1.ResourceRequirements{
+				Resources: v1.VolumeResourceRequirements{
 					Requests: v1.ResourceList{
 						v1.ResourceStorage: resource.MustParse(fmt.Sprintf("%d%s", 500, "Mi")),
 					},

@@ -27,7 +27,7 @@ Open a GitHub issue with:
 
 ### Prerequisites
 
-- Go 1.18+
+- Go 1.27.4+
 - Access to a Kubernetes cluster with Tekton installed
 - Message backend configured (Pub/Sub or RabbitMQ)
 

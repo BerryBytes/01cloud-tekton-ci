@@ -62,14 +62,14 @@ func (plController *PipelineController) WatchPodLog(ctx context.Context, plog mo
 		plController.WatchPodLog(ctx, plog)
 		return
 	}
-	defer podLogs.Close()
+	defer func() { _ = podLogs.Close() }()
 	fileName := filepath.Join(dirPath, fmt.Sprintf("%s.log", plog.ContainerName))
 	file, err := os.OpenFile(fileName, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 	if err != nil {
 		logrus.Error("Error opening file ", err)
 		return
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	for {
 		buf := make([]byte, 1024)
 		d, err := podLogs.Read(buf)
