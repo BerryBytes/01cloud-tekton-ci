@@ -14,6 +14,7 @@ package tekton
 
 import (
 	"context"
+	"fmt"
 	"os"
 
 	"github.com/berrybytes/01cloud-tekton-ci/src/helper"
@@ -48,7 +49,7 @@ func (plController *TektonCrd) CreatePipeline(ctx context.Context) (*v1.Pipeline
 			return nil, err
 		}
 		tasks = append(tasks, *gitCloneTask)
-		oTasks, err := plController.GetPipelineTask(gitCloneTask.Name)
+		oTasks, err := plController.GetPipelineTask(ctx, gitCloneTask.Name)
 		if err != nil {
 			return nil, err
 		}
@@ -62,7 +63,7 @@ func (plController *TektonCrd) CreatePipeline(ctx context.Context) (*v1.Pipeline
 	return nil, err
 }
 
-func (plController *TektonCrd) GetPipelineTask(runAfter string) ([]v1.PipelineTask, error) {
+func (plController *TektonCrd) GetPipelineTask(ctx context.Context, runAfter string) ([]v1.PipelineTask, error) {
 	customPipelineTask := []v1.PipelineTask{}
 	_, err := plController.CreateGitCloneTask()
 	if err != nil {
@@ -73,16 +74,16 @@ func (plController *TektonCrd) GetPipelineTask(runAfter string) ([]v1.PipelineTa
 		ciSteps, err := helper.GetCiSteps(plController.Input.CISteps)
 		if err == nil {
 			for _, data := range ciSteps {
-				_, err := plController.CreateCustomTask(data.Name)
+				_, err := plController.CreateCustomTask(ctx, data.Name)
 				if err != nil {
-					logrus.Error("Error while creating custom tasks ::", err)
+					return nil, fmt.Errorf("create task for custom step %s: %w", data.Name, err)
 				}
 				customPipelineTask = append(customPipelineTask, plController.GetCustomPipelineTask(data, runAfter))
 				runAfter = data.Name
 			}
 		}
 	}
-	_, err = plController.CreatebuildPushTask()
+	_, err = plController.CreatebuildPushTask(ctx)
 	if err != nil {
 		logrus.Error("error occurs on build push task ", err)
 		return nil, err

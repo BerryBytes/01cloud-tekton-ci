@@ -28,7 +28,7 @@ import (
 	"k8s.io/client-go/scale/scheme"
 )
 
-func (plController *TektonCrd) CreatebuildPushTask() (*v1.Task, error) {
+func (plController *TektonCrd) CreatebuildPushTask(ctx context.Context) (*v1.Task, error) {
 	sch := runtime.NewScheme()
 	_ = scheme.AddToScheme(sch)
 	_ = v1.AddToScheme(sch)
@@ -44,11 +44,8 @@ func (plController *TektonCrd) CreatebuildPushTask() (*v1.Task, error) {
 	}
 	if gKV.Kind == "Task" {
 		task := obj.(*v1.Task)
-		if plController.Input.RunScript != "" {
-			envSecret, err := plController.GetCISecret(context.Background(), fmt.Sprintf("secret-%s", plController.Input.Namespace))
-			if err == nil {
-				addCIVariables(task, envSecret)
-			}
+		if err := plController.injectCIVariables(ctx, task); err != nil {
+			return nil, err
 		}
 		err = plController.applyTask(task)
 		if err != nil {
@@ -59,7 +56,7 @@ func (plController *TektonCrd) CreatebuildPushTask() (*v1.Task, error) {
 	return nil, err
 }
 
-func (plController *TektonCrd) CreateCustomTask(name string) (*v1.Task, error) {
+func (plController *TektonCrd) CreateCustomTask(ctx context.Context, name string) (*v1.Task, error) {
 	sch := runtime.NewScheme()
 	_ = scheme.AddToScheme(sch)
 	_ = v1.AddToScheme(sch)
@@ -77,6 +74,9 @@ func (plController *TektonCrd) CreateCustomTask(name string) (*v1.Task, error) {
 		task := obj.(*v1.Task)
 		task.Name = strings.ToLower(name)
 		task.Spec.Steps[0].Name = strings.ToLower(name)
+		if err := plController.injectCIVariables(ctx, task); err != nil {
+			return nil, err
+		}
 		err = plController.applyTask(task)
 		if err != nil {
 			return nil, err
