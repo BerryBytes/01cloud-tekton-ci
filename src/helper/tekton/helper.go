@@ -95,9 +95,7 @@ func (plController *TektonCrd) ApplyCustomCIFiles(ctx context.Context, files map
 				if plController.Input.RunScript != "" {
 					envSecret, err := plController.GetCISecret(ctx, fmt.Sprintf("secret-%s", plController.Input.Namespace))
 					if err == nil {
-						for i := range task.Spec.Steps {
-							task.Spec.Steps[i].Env = envSecret
-						}
+						addCIVariables(task, envSecret)
 					}
 				}
 				_, err = plController.CreateOrUpdateTask(ctx, task)
@@ -396,6 +394,26 @@ func (plController *TektonCrd) GetCISecret(ctx context.Context, name string) ([]
 		})
 	}
 	return envForm, nil
+}
+
+// addCIVariables adds the app's CI variables to every step of the task. A step
+// keeps its own settings: a CI variable with the same name is skipped, so it
+// can't replace values the step depends on, such as DOCKER_URL.
+func addCIVariables(task *v1.Task, ciVariables []corev1.EnvVar) {
+	for i := range task.Spec.Steps {
+		step := &task.Spec.Steps[i]
+		defined := make(map[string]bool, len(step.Env))
+		for _, env := range step.Env {
+			defined[env.Name] = true
+		}
+		for _, variable := range ciVariables {
+			if defined[variable.Name] {
+				logrus.Warnf("CI variable %s skipped: step %s already defines it", variable.Name, step.Name)
+				continue
+			}
+			step.Env = append(step.Env, variable)
+		}
+	}
 }
 
 func ConvertType(input, output interface{}) error {

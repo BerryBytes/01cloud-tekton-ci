@@ -47,9 +47,7 @@ func (plController *TektonCrd) CreatebuildPushTask() (*v1.Task, error) {
 		if plController.Input.RunScript != "" {
 			envSecret, err := plController.GetCISecret(context.Background(), fmt.Sprintf("secret-%s", plController.Input.Namespace))
 			if err == nil {
-				for i := range task.Spec.Steps {
-					task.Spec.Steps[i].Env = envSecret
-				}
+				addCIVariables(task, envSecret)
 			}
 		}
 		err = plController.applyTask(task)
