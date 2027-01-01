@@ -44,7 +44,7 @@ A Tekton-powered, Kubernetes-native CI orchestrator that listens for build and s
 
 | Requirement | Version / Notes |
 |---|---|
-| Go | 1.27.4 or later (pinned via `toolchain` in `go.mod`) |
+| Go | 1.27.5 or later (pinned via `toolchain` in `go.mod`) |
 | Kubernetes | A version supported by Tekton Pipelines v1.19 — see [Tekton's required Kubernetes versions](https://github.com/tektoncd/pipeline#required-kubernetes-version) |
 | Tekton Pipelines | v1.x installed in the cluster (client built against v1.19, `tekton.dev/v1` API) |
 | Message backend | Google Pub/Sub **or** RabbitMQ (one required) |

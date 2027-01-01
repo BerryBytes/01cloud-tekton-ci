@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:experimental
-FROM golang:1.27.4 AS base
+FROM golang:1.27.5 AS base
 
 WORKDIR /app
 COPY go.* ./
