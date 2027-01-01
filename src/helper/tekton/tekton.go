@@ -14,6 +14,7 @@ package tekton
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/berrybytes/01cloud-tekton-ci/model"
 	"github.com/sirupsen/logrus"
@@ -38,6 +39,14 @@ func NewTektonCrd(crd model.Pipeline) TektonInterface {
 
 func (tkn *TektonCrd) CreateCIPipeline(ctx context.Context) (*model.CIPipeline, error) {
 	ci := &model.CIPipeline{}
+	// Every kind of pipeline reads the CI variables from this secret.
+	if tkn.Input.RunScript != "" {
+		err := tkn.CreateCISecret(ctx)
+		if err != nil {
+			return ci, fmt.Errorf("save CI variables in namespace %s: %w", tkn.Input.Namespace, err)
+		}
+	}
+
 	// If zerone custom ci pipeline is present and apply those zerone custom ci pipeline.
 	isCutsomPipeline := IsCustomPipeline(tkn.Input)
 	if isCutsomPipeline {
@@ -53,13 +62,6 @@ func (tkn *TektonCrd) CreateCIPipeline(ctx context.Context) (*model.CIPipeline, 
 		ci = tkn.GetCIPipeline(ctx, pipelineRun)
 		return ci, nil
 	}
-	if tkn.Input.RunScript != "" {
-		err := tkn.CreateCISecret(ctx)
-		if err != nil {
-			return ci, err
-		}
-	}
-
 	// If zerone custom ci pipeline is absent and apply default zerone custom ci pipeline.
 	pipeline, err := tkn.CreatePipeline(ctx)
 	if err != nil {

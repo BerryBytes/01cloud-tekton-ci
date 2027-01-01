@@ -13,10 +13,17 @@
 package tekton
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
+	"maps"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -29,6 +36,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/serializer"
+	"k8s.io/apimachinery/pkg/util/yaml"
 	"k8s.io/client-go/scale/scheme"
 )
 
@@ -59,14 +67,13 @@ func (plController *TektonCrd) ApplyCustomCIFiles(ctx context.Context, files map
 	var err error
 	for name, contents := range files {
 		logrus.Debugf("CI FILES ::%s ::\n%s ", name, contents)
-		manifests := strings.Split(contents.(string), "---")
-		if len(manifests) == 0 {
-			continue
+		manifests, err := splitManifests(contents.(string))
+		if err != nil {
+			return nil, nil, fmt.Errorf("read custom pipeline file %s: %w", name, err)
 		}
 		// Process each manifest
 		for _, manifest := range manifests {
-			cleanManifest := strings.TrimSpace(manifest)
-			obj, gKV, err := decode([]byte(cleanManifest), nil, nil)
+			obj, gKV, err := decode(manifest, nil, nil)
 			if err != nil {
 				logrus.Error("Error in custom gkv parse for ", name, err)
 				continue
@@ -92,13 +99,8 @@ func (plController *TektonCrd) ApplyCustomCIFiles(ctx context.Context, files map
 				}
 			case "Task":
 				task := obj.(*v1.Task)
-				if plController.Input.RunScript != "" {
-					envSecret, err := plController.GetCISecret(ctx, fmt.Sprintf("secret-%s", plController.Input.Namespace))
-					if err == nil {
-						for i := range task.Spec.Steps {
-							task.Spec.Steps[i].Env = envSecret
-						}
-					}
+				if err := plController.injectCIVariables(ctx, task); err != nil {
+					return nil, nil, err
 				}
 				_, err = plController.CreateOrUpdateTask(ctx, task)
 				if err != nil {
@@ -302,14 +304,38 @@ func IsCustomPipeline(input *smodel.CIRequest) bool {
 		if len(files) > 0 {
 			for name := range files {
 				extension := filepath.Ext(name)
-				extension = strings.ToLower(extension[1:])
-				if extension == "yaml" || extension == "yml" {
+				extension = strings.ToLower(extension)
+				if extension == ".yaml" || extension == ".yml" {
 					return true
 				}
 			}
 		}
 	}
 	return false
+}
+
+// splitManifests returns the documents of a YAML file, without those that hold
+// only blank lines and comments.
+func splitManifests(contents string) ([][]byte, error) {
+	manifests := [][]byte{}
+	reader := yaml.NewYAMLReader(bufio.NewReader(strings.NewReader(contents)))
+	for {
+		manifest, err := reader.Read()
+		if errors.Is(err, io.EOF) {
+			return manifests, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		for line := range strings.Lines(string(manifest)) {
+			// The reader keeps a leading separator as part of the document.
+			line = strings.TrimSpace(strings.TrimPrefix(line, "---"))
+			if line != "" && !strings.HasPrefix(line, "#") {
+				manifests = append(manifests, manifest)
+				break
+			}
+		}
+	}
 }
 
 func ValidateCustomPipeline(input *smodel.CIRequest) (map[string]interface{}, error) {
@@ -322,13 +348,12 @@ func ValidateCustomPipeline(input *smodel.CIRequest) (map[string]interface{}, er
 	files, ok := (*input.CiFiles)["ci_files"].(map[string]interface{})
 	if ok {
 		for name, contents := range files {
-			manifests := strings.Split(contents.(string), "---")
-			if len(manifests) == 0 {
-				continue
+			manifests, err := splitManifests(contents.(string))
+			if err != nil {
+				return files, fmt.Errorf("read custom pipeline file %s: %w", name, err)
 			}
 			for _, manifest := range manifests {
-				cleanManifest := strings.TrimSpace(manifest)
-				_, _, err := decode([]byte(cleanManifest), nil, nil)
+				_, _, err := decode(manifest, nil, nil)
 				if err != nil {
 					logrus.Errorf("%s validation error :: %v ", name, err)
 					err = fmt.Errorf("custom pipeline validation on %s failed error :: %v. ", name, err)
@@ -343,15 +368,20 @@ func ValidateCustomPipeline(input *smodel.CIRequest) (map[string]interface{}, er
 
 func (plController *TektonCrd) CreateCISecret(ctx context.Context) error {
 	namespace := plController.Input.Namespace
-	name := fmt.Sprintf("secret-%s", namespace)
+	name := plController.ciSecretName()
 	mp := map[string]interface{}{}
-	err := json.Unmarshal([]byte(plController.Input.RunScript), &mp)
+	decoder := json.NewDecoder(strings.NewReader(plController.Input.RunScript))
+	decoder.UseNumber() // keep numbers as written: 30000000, not 3e+07
+	err := decoder.Decode(&mp)
 	if err != nil {
 		return err
 	}
 	data := map[string][]byte{}
 	for key, value := range mp {
-		data[key] = []byte(fmt.Sprint(value))
+		data[key], err = ciVariableValue(value)
+		if err != nil {
+			return fmt.Errorf("CI variable %s: %w", key, err)
+		}
 	}
 	secret := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{
@@ -375,6 +405,28 @@ func (plController *TektonCrd) CreateCISecret(ctx context.Context) error {
 	return nil
 }
 
+// ciVariableValue returns the text a step sees for a CI variable: strings as
+// entered, null as empty and anything else as JSON.
+func ciVariableValue(value interface{}) ([]byte, error) {
+	switch value := value.(type) {
+	case nil:
+		return []byte{}, nil
+	case string:
+		return []byte(value), nil
+	}
+	buffer := bytes.Buffer{}
+	encoder := json.NewEncoder(&buffer)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(value); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSpace(buffer.Bytes()), nil
+}
+
+func (plController *TektonCrd) ciSecretName() string {
+	return fmt.Sprintf("secret-%s", plController.Input.Namespace)
+}
+
 func (plController *TektonCrd) GetCISecret(ctx context.Context, name string) ([]corev1.EnvVar, error) {
 	namespace := plController.Input.Namespace
 	envForm := []corev1.EnvVar{}
@@ -382,7 +434,7 @@ func (plController *TektonCrd) GetCISecret(ctx context.Context, name string) ([]
 	if err != nil {
 		return envForm, err
 	}
-	for key := range secret.Data {
+	for _, key := range slices.Sorted(maps.Keys(secret.Data)) {
 		envForm = append(envForm, corev1.EnvVar{
 			Name: key,
 			ValueFrom: &corev1.EnvVarSource{
@@ -396,6 +448,56 @@ func (plController *TektonCrd) GetCISecret(ctx context.Context, name string) ([]
 		})
 	}
 	return envForm, nil
+}
+
+// injectCIVariables adds the app's CI variables, if it has any, to the task.
+func (plController *TektonCrd) injectCIVariables(ctx context.Context, task *v1.Task) error {
+	if plController.Input.RunScript == "" {
+		return nil
+	}
+	ciVariables, err := plController.GetCISecret(ctx, plController.ciSecretName())
+	if err != nil {
+		return fmt.Errorf("load CI variables from secret %s/%s: %w", plController.Input.Namespace, plController.ciSecretName(), err)
+	}
+	addCIVariables(task, ciVariables)
+	return nil
+}
+
+// ciVariableNamesEnv tells a step's script which of its variables are the app's
+// CI variables. The build step uses it to choose the Docker build arguments.
+const ciVariableNamesEnv = "CI_VARIABLE_NAMES"
+
+// shellName matches names that are safe to use in a script. Kubernetes also
+// allows others, such as "my.var", which are left out of CI_VARIABLE_NAMES.
+var shellName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+// addCIVariables adds the app's CI variables to every step of the task. A step
+// keeps its own settings: a CI variable with the same name is skipped, so it
+// can't replace values the step depends on, such as DOCKER_URL.
+func addCIVariables(task *v1.Task, ciVariables []corev1.EnvVar) {
+	for i := range task.Spec.Steps {
+		step := &task.Spec.Steps[i]
+		defined := map[string]bool{}
+		for _, env := range step.Env {
+			defined[env.Name] = true
+		}
+		stepSetsNames := defined[ciVariableNamesEnv]
+		defined[ciVariableNamesEnv] = true
+		names := []string{}
+		for _, variable := range ciVariables {
+			if defined[variable.Name] {
+				logrus.Warnf("CI variable %s skipped: step %s already defines it", variable.Name, step.Name)
+				continue
+			}
+			step.Env = append(step.Env, variable)
+			if shellName.MatchString(variable.Name) {
+				names = append(names, variable.Name)
+			}
+		}
+		if len(names) > 0 && !stepSetsNames {
+			step.Env = append(step.Env, corev1.EnvVar{Name: ciVariableNamesEnv, Value: strings.Join(names, " ")})
+		}
+	}
 }
 
 func ConvertType(input, output interface{}) error {

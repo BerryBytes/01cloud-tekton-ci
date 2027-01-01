@@ -64,7 +64,16 @@ spec:
         #echo "$(params.dockerfile)" > Dockerfile;
         echo "$DOCKER_FILE" | base64 -d > Dockerfile;
         if [[ ! -z "$DOCKER_IGNORE" ]] && [[ ! -f ".dockerignore" ]]; then echo "${DOCKER_IGNORE}" > .dockerignore; fi
-        docker build . -t "${DOCKER_URL}" || exit 1
+        # Pass a CI variable to the image build only if the Dockerfile declares it
+        # with ARG. docker reads the value from the environment.
+        args=$(sed -e ':a' -e '/\\$/N; s/\\\n/ /; ta' Dockerfile | sed -n 's/^[[:space:]]*[Aa][Rr][Gg][[:space:]]/ /p' | tr '\t\r\n' '   ')
+        set --
+        for name in $CI_VARIABLE_NAMES; do
+          case "$args " in
+            *" $name "*|*" $name="*) set -- "$@" --build-arg "$name" ;;
+          esac
+        done
+        docker build . -t "${DOCKER_URL}" "$@" || exit 1
         echo "Successfully built"
       volumeMounts:
       - mountPath: /var/run/

@@ -129,6 +129,19 @@ Place your Tekton resources under a `.01cloud/` directory at the root of your so
 
 The controller will discover and apply these manifests automatically when a build event is received.
 
+### CI variables
+
+An app's CI variables are available as environment variables in every step of its pipeline: the image build, custom steps and tasks from `.01cloud/`. The built-in `git-clone` task doesn't get them.
+
+- **Name clashes:** if a step already defines a variable with the same name, such as `DOCKER_URL`, the step keeps its own value and the CI variable is skipped.
+- **Values:** text is passed as entered. Numbers, booleans, lists and objects are passed as JSON.
+- **In a Dockerfile:** declare the variable with `ARG`, for example `ARG API_URL`. Only declared variables are passed to `docker build`. Names must use letters, digits and underscores.
+- **At runtime:** CI variables are not set in the running app. Use runtime environment variables for that.
+
+> **Warning:** Build arguments can be read from the image history. Don't declare a secret with `ARG`.
+
+If you keep your own copy of `task-build-push.yaml`, copy the build script from [`data.sample/v1/task-build-push.yaml`](data.sample/v1/task-build-push.yaml) to use `ARG`. The names are in `CI_VARIABLE_NAMES`.
+
 ### Event topics
 
 | Topic | Effect |
